@@ -6,6 +6,10 @@ on:
     branches: [16-ocd]
     paths: [".github/workflows/build.yml"]
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,13 +32,12 @@ jobs:
           mkdir -p $HOME/toolchains && cd $HOME/toolchains
           wget -q "https://github.com/onettboots/boolx-clang-build/releases/download/Boolx-22/boolx-clang22.tar.zst" -O clang.archive
           tar --use-compress-program=unzstd -xf clang.archive
-          CLANG_BIN=$(dirname "$(find $HOME/toolchains -type f -name clang -path '*/bin/*' | head -1)")
-          echo "CLANG_BIN=$CLANG_BIN" >> $GITHUB_ENV
-          $CLANG_BIN/clang --version | head -1
+          ls $HOME/toolchains/boolx-clang/bin | head -5
+          $HOME/toolchains/boolx-clang/bin/clang --version | head -1
 
       - name: Build
         run: |
-          export PATH=$CLANG_BIN:$PATH
+          export PATH=$HOME/toolchains/boolx-clang/bin:$PATH
           export ARCH=arm64 SUBARCH=arm64
           export KBUILD_BUILD_USER=ci KBUILD_BUILD_HOST=github
           ARGS="O=out LLVM=1 LLVM_IAS=1 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
