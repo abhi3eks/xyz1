@@ -2,10 +2,9 @@ name: Build Bool-X kernel
 
 on:
   workflow_dispatch:
-    inputs:
-      clang_url:
-        description: "Boolx clang tarball"
-        default: "https://github.com/onettboots/boolx-clang-build/releases/download/Boolx-22/boolx-clang22.tar.zst"
+  push:
+    branches: [16-ocd]
+    paths: [".github/workflows/build.yml"]
 
 jobs:
   build:
@@ -27,7 +26,7 @@ jobs:
       - name: Get Clang
         run: |
           mkdir -p $HOME/toolchains && cd $HOME/toolchains
-          wget -q "${{ inputs.clang_url }}" -O clang.archive
+          wget -q "https://github.com/onettboots/boolx-clang-build/releases/download/Boolx-22/boolx-clang22.tar.zst" -O clang.archive
           tar --use-compress-program=unzstd -xf clang.archive
           CLANG_BIN=$(dirname "$(find $HOME/toolchains -type f -name clang -path '*/bin/*' | head -1)")
           echo "CLANG_BIN=$CLANG_BIN" >> $GITHUB_ENV
