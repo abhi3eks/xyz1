@@ -1,0 +1,58 @@
+name: Build Bool-X kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      clang_url:
+        description: "Boolx clang tarball"
+        default: "https://github.com/onettboots/boolx-clang-build/releases/download/Boolx-22/boolx-clang22.tar.zst"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libncurses-dev libelf-dev \
+            cpio zip curl wget python3 lld device-tree-compiler zstd
+
+      - name: Get Clang
+        run: |
+          mkdir -p $HOME/toolchains && cd $HOME/toolchains
+          wget -q "${{ inputs.clang_url }}" -O clang.archive
+          tar --use-compress-program=unzstd -xf clang.archive
+          CLANG_BIN=$(dirname "$(find $HOME/toolchains -type f -name clang -path '*/bin/*' | head -1)")
+          echo "CLANG_BIN=$CLANG_BIN" >> $GITHUB_ENV
+          $CLANG_BIN/clang --version | head -1
+
+      - name: Build
+        run: |
+          export PATH=$CLANG_BIN:$PATH
+          export ARCH=arm64 SUBARCH=arm64
+          export KBUILD_BUILD_USER=ci KBUILD_BUILD_HOST=github
+          ARGS="O=out LLVM=1 LLVM_IAS=1 CC=clang CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
+          make -s $ARGS raphael_defconfig
+          make -s -j$(nproc) $ARGS Image.gz-dtb dtbo.img 2>&1 | tee build.log
+
+      - name: Collect output
+        run: |
+          mkdir -p dist
+          cp out/arch/arm64/boot/Image.gz-dtb dist/
+          cp out/arch/arm64/boot/dtbo.img dist/ || true
+          grep -E "KSU_GIT_VERSION :=|KSU_GIT_TAG :=" drivers/kernelsu/Makefile > dist/ksu_version.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kernel-output
+          path: |
+            dist/
+            build.log
